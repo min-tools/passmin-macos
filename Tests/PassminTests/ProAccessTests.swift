@@ -1,0 +1,132 @@
+import XCTest
+@testable import PassminApp
+
+@MainActor
+final class ProAccessTests: XCTestCase {
+    let start = Date(timeIntervalSince1970: 1_790_000_000)
+    let month: TimeInterval = 30 * 86_400
+
+    func testFirstLaunchWaitsForAccessAndShowsOnlyAnActiveTrial() async throws {
+        var access = ProAccess(defaults: MemoryPreferences())
+        XCTAssertNil(access.trialWelcome(now: start))
+        XCTAssertFalse(access.isReady(at: start))
+        access.resolve(.unavailable, entitlement: nil)
+        XCTAssertNil(access.trialWelcome(now: start))
+        XCTAssertTrue(access.isFree(now: start))
+
+        let end = start.addingTimeInterval(month)
+        let lateLaunch = end.addingTimeInterval(-3600)
+        access.resolve(.acquisition(start), entitlement: nil)
+        let welcome = try XCTUnwrap(access.trialWelcome(now: lateLaunch))
+        XCTAssertEqual(welcome, .until(end))
+        XCTAssertTrue(welcome.title.contains(end.formatted(date: .abbreviated, time: .shortened)))
+        XCTAssertFalse(access.isReady(at: lateLaunch))
+        XCTAssertNil(access.trialWelcome(now: end))
+        XCTAssertTrue(access.isFree(now: end))
+        XCTAssertNil(access.trialWelcome(now: end.addingTimeInterval(10 * 86_400)))
+
+        let lifetime = try XCTUnwrap(ProEntitlement(productID: ProPlan.lifetime.rawValue, revoked: false,
+                                                   familyShared: false, expiration: nil))
+        access.resolve(.acquisition(start), entitlement: lifetime)
+        XCTAssertNil(access.trialWelcome(now: lateLaunch))
+        XCTAssertTrue(access.isReady(at: lateLaunch))
+        access.resolve(.acquisition(start), entitlement: nil)
+        access.acceptWelcome(now: lateLaunch)
+        XCTAssertNil(access.trialWelcome(now: lateLaunch))
+        XCTAssertEqual(access.trialEnd, end)
+    }
+
+    func testLocalClockStartsOnceAndEndsAfterThirtyDays() async {
+        let preferences = MemoryPreferences()
+        var access = ProAccess(defaults: preferences)
+        XCTAssertTrue(access.needsWelcome)
+        access.resolve(.local, entitlement: nil)
+        XCTAssertEqual(access.trialWelcome(now: start), .local)
+        XCTAssertFalse(access.isReady)
+        XCTAssertNil(access.trialEnd)
+        XCTAssertFalse(access.isFree(now: start))
+        access.acceptWelcome(now: start)
+        XCTAssertEqual(access.daysRemaining(now: start), 30)
+        var reopened = ProAccess(defaults: preferences)
+        XCTAssertFalse(reopened.needsWelcome)
+        XCTAssertFalse(reopened.isReady)
+        reopened.acceptWelcome(now: start.addingTimeInterval(10_000))
+        reopened.resolve(.local, entitlement: nil)
+        XCTAssertEqual(reopened.daysRemaining(now: start.addingTimeInterval(month - 1)), 1)
+        XCTAssertTrue(reopened.isFree(now: start.addingTimeInterval(month)))
+    }
+
+    func testFailedRefreshKeepsVerifiedTestTrialForThisLaunch() async throws {
+        let preferences = MemoryPreferences()
+        var access = ProAccess(defaults: preferences)
+        access.resolve(.verified(bundleID: "tools.min.passmin", production: false, acquired: start), entitlement: nil)
+        access.resolve(.unavailable, entitlement: nil)
+        XCTAssertEqual(access.trialWelcome(now: start), .local)
+        XCTAssertFalse(access.isReady(at: start))
+
+        access.acceptWelcome(now: start)
+        let end = start.addingTimeInterval(month)
+        let lifetime = try XCTUnwrap(ProEntitlement(productID: ProPlan.lifetime.rawValue, revoked: false,
+                                                   familyShared: false, expiration: nil))
+        access.resolve(.unavailable, entitlement: lifetime)
+        XCTAssertTrue(access.isPro)
+        access.resolve(.unavailable, entitlement: nil)
+        XCTAssertFalse(access.isPro)
+        XCTAssertEqual(access.trialEnd, end)
+        XCTAssertFalse(access.isFree(now: start))
+        XCTAssertTrue(access.isFree(now: end))
+
+        var reopened = ProAccess(defaults: preferences)
+        reopened.resolve(.unavailable, entitlement: nil)
+        XCTAssertTrue(reopened.isFree(now: start))
+    }
+
+    func testStoreClockRequiresVerifiedPassminAcquisition() async {
+        let id = "tools.min.passmin"
+        let fixed = Date(timeIntervalSince1970: 1_375_340_400)
+        XCTAssertEqual(TrialClock.verified(bundleID: id, production: false, acquired: start), .local)
+        XCTAssertEqual(TrialClock.verified(bundleID: id, production: true, acquired: fixed), .local)
+        XCTAssertEqual(TrialClock.verified(bundleID: "other", production: false, acquired: fixed), .unavailable)
+        let clock = TrialClock.verified(bundleID: id, production: true, acquired: start)
+        XCTAssertEqual(clock, .acquisition(start))
+        let preferences = MemoryPreferences()
+        var access = ProAccess(defaults: preferences)
+        let today = start.addingTimeInterval(month)
+        access.acceptWelcome(now: today)
+        access.resolve(.unavailable, entitlement: nil)
+        XCTAssertTrue(access.isFree(now: today))
+        access.resolve(clock, entitlement: nil)
+        XCTAssertEqual(access.trialEnd, today)
+        access.resolve(.unavailable, entitlement: nil)
+        XCTAssertEqual(access.trialEnd, today)
+        var fresh = ProAccess(defaults: preferences)
+        fresh.resolve(.unavailable, entitlement: nil)
+        XCTAssertNil(fresh.trialEnd)
+    }
+
+    func testOnlyCurrentRecognizedPurchasesLiftTheLimit() async throws {
+        XCTAssertNil(ProEntitlement(productID: "other", revoked: false, familyShared: false, expiration: nil))
+        XCTAssertNil(ProEntitlement(productID: ProPlan.lifetime.rawValue, revoked: true,
+                                     familyShared: false, expiration: nil))
+        let yearly = try XCTUnwrap(ProEntitlement(productID: "tools.min.passmin.pro.yearly", revoked: false,
+                                                 familyShared: false, expiration: start))
+        let shared = try XCTUnwrap(ProEntitlement(productID: ProPlan.yearly.rawValue, revoked: false,
+                                                 familyShared: true, expiration: .distantFuture))
+        let lifetime = try XCTUnwrap(ProEntitlement(productID: "tools.min.passmin.pro.lifetime", revoked: false,
+                                                   familyShared: false, expiration: nil))
+        XCTAssertTrue(yearly.takesPriority(over: shared))
+        XCTAssertTrue(lifetime.takesPriority(over: yearly))
+        XCTAssertFalse(shared.takesPriority(over: lifetime))
+        XCTAssertEqual(shared.status, "Shared with your family")
+        let preferences = MemoryPreferences()
+        var access = ProAccess(defaults: preferences)
+        access.acceptWelcome(now: start)
+        for verified in [yearly, lifetime, shared] {
+            access.resolve(.unavailable, entitlement: verified)
+            XCTAssertFalse(access.isFree())
+            access.resolve(.unavailable, entitlement: nil)
+            XCTAssertTrue(access.isFree())
+        }
+        XCTAssertNil(ProAccess(defaults: preferences).entitlement)
+    }
+}
