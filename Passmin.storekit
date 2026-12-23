@@ -1,0 +1,59 @@
+{
+  "identifier" : "B3CA5334-0A2B-48A5-9EB7-1E6972AE56BD",
+  "nonRenewingSubscriptions" : [],
+  "products" : [
+    {
+      "displayPrice" : "39.99",
+      "familyShareable" : true,
+      "internalID" : "D317F02F",
+      "localizations" : [
+        {
+          "description" : "Copy unlimited passphrases, passwords and PINs.",
+          "displayName" : "Passmin Pro Lifetime",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "tools.min.passmin.pro.lifetime",
+      "referenceName" : "Passmin Pro Lifetime",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_locale" : "en_US",
+    "_storefront" : "USA"
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "2520A438",
+      "localizations" : [],
+      "name" : "Passmin Pro",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "9.99",
+          "familyShareable" : true,
+          "groupNumber" : 1,
+          "internalID" : "330C2C98",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "Copy unlimited passphrases, passwords and PINs.",
+              "displayName" : "Passmin Pro Yearly",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "tools.min.passmin.pro.yearly",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "referenceName" : "Passmin Pro Yearly",
+          "subscriptionGroupID" : "2520A438",
+          "type" : "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}

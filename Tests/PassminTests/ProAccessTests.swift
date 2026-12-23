@@ -129,4 +129,135 @@ final class ProAccessTests: XCTestCase {
         }
         XCTAssertNil(ProAccess(defaults: preferences).entitlement)
     }
+
+    func testCopyAvailabilityFollowsTheActiveToolAndResult() async {
+        let preferences = MemoryPreferences()
+        let board = MemoryBoard()
+        let session = Session(clipboard: TemporaryClipboard(board: board), defaults: preferences)
+        var access = ProAccess(defaults: preferences)
+        XCTAssertFalse(ProStore(access: access).canCopyResult(from: session))
+        access.resolve(.unavailable, entitlement: nil)
+        let store = ProStore(access: access)
+        XCTAssertFalse(session.revealed)
+        XCTAssertTrue(store.canCopyResult(from: session))
+
+        session.tool = .converter
+        XCTAssertFalse(session.result.isEmpty)
+        XCTAssertFalse(store.canCopyResult(from: session))
+        store.copyResult(from: session, now: start)
+        XCTAssertNil(board.value)
+        XCTAssertTrue(store.access.hasCopyLeft(now: start))
+
+        session.tool = .generator
+        store.copyResult(from: session, now: start)
+        XCTAssertTrue(board.value == session.result)
+        XCTAssertTrue(session.copied)
+        XCTAssertTrue(store.canCopyResult(from: session, now: start))
+        store.copyResult(from: session, now: start)
+        XCTAssertTrue(store.showingPro)
+        store.showingPro = false
+        session.clear()
+        XCTAssertFalse(store.canCopyResult(from: session))
+    }
+
+    func testOnlySuccessfulGeneratorCopiesCountAcrossModesAndRelaunch() async throws {
+        let preferences = MemoryPreferences()
+        let board = MemoryBoard()
+        let session = Session(clipboard: TemporaryClipboard(board: board), defaults: preferences)
+        var access = ProAccess(defaults: preferences)
+        access.acceptWelcome(now: start)
+        ProStore(access: access).copyResult(from: session, now: start)
+        XCTAssertEqual(board.changeCount, 0)
+        access.resolve(.local, entitlement: nil)
+        let store = ProStore(access: access)
+        store.copyResult(from: session, now: start)
+        store.copyResult(from: session, now: start)
+        XCTAssertTrue(store.access.hasCopyLeft(now: start))
+        session.clear()
+        let today = start.addingTimeInterval(month)
+        session.generator.kind = .pin
+        board.canWrite = false
+        store.copyResult(from: session, now: today)
+        XCTAssertTrue(session.copyFailed)
+        XCTAssertTrue(store.access.hasCopyLeft(now: today))
+        board.canWrite = true
+        store.copyResult(from: session, now: today)
+        XCTAssertTrue(board.value == session.result)
+        XCTAssertFalse(store.access.hasCopyLeft(now: today))
+        session.generator.kind = .characters
+        let previous = board.changeCount
+        store.copyResult(from: session, now: today)
+        XCTAssertTrue(store.showingPro)
+        XCTAssertEqual(board.changeCount, previous)
+        session.clear()
+        var reopened = ProAccess(defaults: preferences)
+        reopened.resolve(.local, entitlement: nil)
+        let nextStore = ProStore(access: reopened)
+        session.generate()
+        nextStore.copyResult(from: session, now: today)
+        XCTAssertTrue(nextStore.showingPro)
+        XCTAssertNil(board.value)
+        session.tool = .converter
+        session.service = "Mail"
+        XCTAssertTrue(session.copy(try XCTUnwrap(session.keypad?.digits)))
+        session.tool = .generator
+        let tomorrow = try XCTUnwrap(Calendar.current.dateInterval(of: .day, for: today)?.end)
+        nextStore.copyResult(from: session, now: tomorrow)
+        XCTAssertTrue(board.value == session.result)
+        XCTAssertFalse(nextStore.access.hasCopyLeft(now: tomorrow))
+        session.clear()
+    }
+
+    func testSecondCopyOfSameResultRequiresProUntilMidnight() async throws {
+        let preferences = MemoryPreferences()
+        let board = MemoryBoard()
+        let clipboard = TemporaryClipboard(board: board, lifetime: .milliseconds(5))
+        let session = Session(clipboard: clipboard, defaults: preferences)
+        var access = ProAccess(defaults: preferences)
+        access.resolve(.acquisition(start), entitlement: nil)
+        let store = ProStore(access: access)
+        let today = start.addingTimeInterval(month)
+        let tomorrow = try XCTUnwrap(Calendar.current.dateInterval(of: .day, for: today)?.end)
+        let original = session.result
+
+        store.copyResult(from: session, now: today)
+        XCTAssertTrue(board.value == original)
+        for _ in 0..<100 where session.copied { try await Task.sleep(for: .milliseconds(5)) }
+        XCTAssertNil(board.value)
+        store.copyResult(from: session, now: today)
+        XCTAssertNil(board.value)
+        XCTAssertTrue(store.showingPro)
+        XCTAssertFalse(store.access.hasCopyLeft(now: today))
+        store.showingPro = false
+        XCTAssertTrue(store.access.hasCopyLeft(now: tomorrow))
+        store.copyResult(from: session, now: tomorrow)
+        XCTAssertFalse(store.showingPro)
+        XCTAssertTrue(board.value == original)
+        XCTAssertFalse(store.access.hasCopyLeft(now: tomorrow))
+        session.clear()
+    }
+
+    func testPurchaseLiftsAnExhaustedAllowanceUntilRevocation() async throws {
+        let preferences = MemoryPreferences()
+        let board = MemoryBoard()
+        let session = Session(clipboard: TemporaryClipboard(board: board), defaults: preferences)
+        var access = ProAccess(defaults: preferences)
+        let today = start.addingTimeInterval(month)
+        access.acceptWelcome(now: start)
+        access.recordFreeCopy(now: today)
+        let lifetime = try XCTUnwrap(ProEntitlement(productID: ProPlan.lifetime.rawValue, revoked: false,
+                                                   familyShared: true, expiration: nil))
+        access.resolve(.local, entitlement: lifetime)
+        let store = ProStore(access: access)
+        store.copyResult(from: session, now: today)
+        XCTAssertTrue(board.value == session.result)
+        XCTAssertFalse(store.showingPro)
+        session.clear()
+        session.generate()
+        access.resolve(.local, entitlement: nil)
+        let revoked = ProStore(access: access)
+        revoked.copyResult(from: session, now: today)
+        XCTAssertTrue(revoked.showingPro)
+        XCTAssertNil(board.value)
+    }
 }
