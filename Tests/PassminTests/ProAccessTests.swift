@@ -260,4 +260,9 @@ final class ProAccessTests: XCTestCase {
         XCTAssertTrue(revoked.showingPro)
         XCTAssertNil(board.value)
     }
+
+    func testPrivacyPolicyIsAvailableWithoutTheStore() async {
+        XCTAssertTrue(PrivacyPolicy.text.contains("StoreKit"))
+        XCTAssertTrue(PrivacyPolicy.text.contains("clipboard"))
+    }
 }
