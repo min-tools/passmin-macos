@@ -265,4 +265,10 @@ final class ProAccessTests: XCTestCase {
         XCTAssertTrue(PrivacyPolicy.text.contains("StoreKit"))
         XCTAssertTrue(PrivacyPolicy.text.contains("clipboard"))
     }
+
+    func testOfflineHelpIncludesWordListAttributionAndLicense() async {
+        XCTAssertTrue(PassminHelp.credits.contains("Electronic Frontier Foundation"))
+        XCTAssertTrue(PassminHelp.credits.contains("https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt"))
+        XCTAssertTrue(PassminHelp.credits.contains("https://creativecommons.org/licenses/by/4.0/"))
+    }
 }
