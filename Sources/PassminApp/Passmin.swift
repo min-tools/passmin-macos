@@ -1,5 +1,139 @@
 import SwiftUI
 
+/// Edit > Copy reaches the app only when no editor has selected text.
+@MainActor
+final class PassminAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
+    weak var session: Session?
+    weak var store: ProStore?
+
+    var mainWindowIsActive: Bool {
+        guard let window = NSApp.keyWindow else { return false }
+        return window === NSApp.mainWindow && window.attachedSheet == nil
+    }
+
+    private var canCopyResult: Bool {
+        guard mainWindowIsActive, let session, let store, !store.showingPro else { return false }
+        return store.canCopyResult(from: session)
+    }
+
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        item.action != #selector(NSText.copy(_:)) || canCopyResult
+    }
+
+    @objc func copy(_ sender: Any?) {
+        guard canCopyResult, let session else { return }
+        store?.copyResult(from: session)
+    }
+}
+
+@main
+struct PassminApp: App {
+    @NSApplicationDelegateAdaptor(PassminAppDelegate.self) private var delegate
+    @StateObject private var session = Session()
+    @StateObject private var store = ProStore()
+    @State private var showingWelcome = false
+    @State private var welcomeTitle = ""
+    @State private var showingPrivacy = false
+    @State private var showingHelp = false
+
+    var body: some Scene {
+        Window("Passmin", id: "main") {
+            let welcome = store.access.trialWelcome()
+            VStack(spacing: 0) {
+                Workspace(session: session)
+                if store.access.isFree() { AccessBanner() }
+            }
+            .environmentObject(store)
+            .onAppear {
+                delegate.session = session
+                delegate.store = store
+            }
+            .task { await store.observePurchases() }
+            .task { await store.refresh() }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                Task { await store.refresh() }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
+                Task { await store.refresh() }
+            }
+            .onChange(of: welcome, initial: true) { _, notice in
+                // A purchase or trial expiry must not dismiss an alert while it opens.
+                guard let notice, !showingWelcome else { return }
+                welcomeTitle = notice.title
+                showingWelcome = true
+            }
+            .alert(welcomeTitle, isPresented: $showingWelcome) {
+                Button("Continue") { store.acceptWelcome() }
+            } message: {
+                Text("""
+                You can copy as often as you like during the free trial. It ends automatically without starting a subscription or charging you.
+
+                After the trial, you get one free copy per day across all three generator modes. Copying again that day requires Pro, even for the same result.
+
+                You can always generate and reveal results for free. Converter copies are unlimited.
+                """)
+            }
+            .sheet(isPresented: $store.showingPro) { ProView(store: store) }
+            .sheet(isPresented: $showingPrivacy) { PrivacyPolicy() }
+            .sheet(isPresented: $showingHelp) { PassminHelp() }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
+                session.clear()
+            }
+            .onDisappear {
+                MinToolsAboutPanelController.shared.close()
+                session.clear()
+            }
+        }
+        .defaultSize(width: 886, height: 682)
+        .windowResizability(.contentMinSize)
+        .windowStyle(.hiddenTitleBar)
+        .commands {
+            CommandGroup(replacing: .appInfo) {
+                Button("About Passmin") {
+                    MinToolsAboutPanelController.shared.show(applicationName: "Passmin")
+                }
+                Divider()
+                Button("Passmin Pro…") { store.showingPro = true }
+                    .disabled(!store.access.isReady || store.showingPro || showingPrivacy || showingHelp || store.progress != nil)
+                Button("Privacy Policy…") { showingPrivacy = true }
+                    .disabled(!store.access.isReady || store.showingPro || showingHelp)
+            }
+            CommandGroup(replacing: .help) {
+                Button("Passmin Help") { showingHelp = true }
+                    .keyboardShortcut("?", modifiers: .command)
+                    .disabled(!store.access.isReady || store.showingPro || showingPrivacy)
+            }
+            CommandGroup(replacing: .newItem) { }
+            CommandMenu("Tools") {
+                ForEach(Array(Tool.allCases.enumerated()), id: \.element) { index, tool in
+                    Button(tool.rawValue) { session.tool = tool }
+                        .keyboardShortcut(KeyEquivalent(Character(String(index + 1))))
+                }
+                Divider()
+                ForEach(Array(OutputKind.allCases.enumerated()), id: \.element) { index, kind in
+                    Button(kind.rawValue) {
+                        guard delegate.mainWindowIsActive else { return }
+                        session.selectGeneratorMode(kind)
+                    }
+                    .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: [.option, .command])
+                }
+                Divider()
+                Button("Generate Again") { session.generate() }
+                    .keyboardShortcut("r")
+                    .disabled(session.tool != .generator)
+                Button(session.revealed ? "Hide Result" : "Reveal Result") {
+                    guard delegate.mainWindowIsActive else { return }
+                    session.revealed.toggle()
+                }
+                .keyboardShortcut("y")
+                .disabled(session.tool != .generator || session.result.isEmpty)
+                Button("Clear All") { session.clear() }
+                    .keyboardShortcut("k", modifiers: [.command, .shift])
+            }
+        }
+    }
+}
+
 /// Keep instructions and the bundled attribution available offline.
 struct PassminHelp: View {
     @Environment(\.dismiss) private var dismiss
@@ -50,5 +184,129 @@ struct PassminHelp: View {
         }
         .padding(24)
         .frame(width: 520, height: 460)
+    }
+}
+
+struct Workspace: View {
+    @ObservedObject var session: Session
+
+    var body: some View {
+        HStack(spacing: 0) {
+            sidebar
+            Divider()
+                .ignoresSafeArea(.container, edges: .top)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Text(session.tool.rawValue).font(.system(size: 25, weight: .bold, design: .rounded))
+                    Spacer()
+                    if session.copied {
+                        Label("Copied for 30 seconds", systemImage: "checkmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.horizontal, 28).padding(.vertical, 14)
+                ScrollView {
+                    Group {
+                        switch session.tool {
+                        case .generator: GeneratorView(session: session)
+                        case .converter: Converter(session: session)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 28).padding(.bottom, 26)
+                    .id(session.sessionID)
+                }
+                .id(session.tool)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(nsColor: .windowBackgroundColor))
+        }
+        .frame(minWidth: 806, minHeight: 570)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            guard let window = NSApp.keyWindow, window.firstResponder is NSTextView else { return }
+            window.makeFirstResponder(nil)
+        }
+        .alert("Couldn’t copy to the clipboard.", isPresented: $session.copyFailed) { }
+    }
+
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 9) {
+                Image(nsImage: NSApplication.shared.applicationIconImage)
+                    .resizable().frame(width: 38, height: 38)
+                Text("Passmin").font(.system(size: 21, weight: .bold, design: .rounded))
+            }
+            .padding(.leading, 4).padding(.bottom, 22)
+            ForEach(Tool.allCases) { tool in
+                SidebarRow(tool: tool, selected: tool == session.tool) {
+                    session.tool = tool
+                }
+            }
+            Spacer()
+            Button { session.clear() } label: {
+                Label("Clear All", systemImage: "eraser")
+                    .fontWeight(.semibold)
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 9)
+        }
+        .padding(.top, 18).padding(.bottom, 22).padding(.horizontal, 12)
+        .frame(width: 184)
+        .background(SidebarTheme.background.ignoresSafeArea(.container, edges: .top))
+    }
+}
+
+/// Use the same row colors in both appearances as Agemin and Netmin.
+private enum SidebarTheme {
+    static let background = adaptive(light: 0xF5F5F7, dark: 0x232325)
+    static let selection = adaptive(light: 0xE3ECFA, dark: 0x22324A)
+    static let hover = adaptive(light: 0xEDEDF0, dark: 0x2C2C2E)
+
+    private static func adaptive(light: UInt32, dark: UInt32) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let value = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
+            return NSColor(srgbRed: CGFloat((value >> 16) & 0xFF) / 255,
+                           green: CGFloat((value >> 8) & 0xFF) / 255,
+                           blue: CGFloat(value & 0xFF) / 255, alpha: 1)
+        })
+    }
+}
+
+private struct SidebarRow: View {
+    let tool: Tool
+    let selected: Bool
+    let action: () -> Void
+    @State private var hovering = false
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
+        let tile = RoundedRectangle(cornerRadius: 28 * 0.27, style: .continuous)
+        let tint = Color(nsColor: selected ? .controlAccentColor : .secondaryLabelColor)
+        Button(action: action) {
+            HStack(spacing: 11) {
+                Image(systemName: tool.symbol)
+                    .font(.system(size: 28 * 0.44, weight: .semibold))
+                    .foregroundStyle(tint)
+                    .frame(width: 28, height: 28)
+                    .background(tint.opacity(0.12), in: tile)
+                    .overlay(tile.stroke(tint.opacity(contrast == .increased ? 0.42 : 0.12),
+                                         lineWidth: contrast == .increased ? 1.5 : 1))
+                Text(tool.rawValue)
+                    .font(.system(size: 13.5, weight: selected ? .semibold : .regular))
+                    .foregroundStyle(Color(nsColor: .labelColor))
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 42)
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .background(selected ? SidebarTheme.selection : hovering ? SidebarTheme.hover : .clear, in: shape)
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.12), value: hovering)
+        .animation(.easeOut(duration: 0.12), value: selected)
     }
 }
