@@ -1,0 +1,140 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 77;
+	objects = {
+		AB0000000000000000000001 /* Project */ = {
+			isa = PBXProject;
+			attributes = { BuildIndependentTargetsInParallel = YES; };
+			buildConfigurationList = AB0000000000000000000010;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (en, Base);
+			mainGroup = AB0000000000000000000003;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = AB0000000000000000000004;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (AB0000000000000000000002,);
+		};
+		AB0000000000000000000002 /* Passmin */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AB0000000000000000000011;
+			buildPhases = (AB0000000000000000000007, AB0000000000000000000008, AB0000000000000000000009,);
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (AB0000000000000000000005,);
+			name = Passmin;
+			productName = Passmin;
+			productReference = AB0000000000000000000006;
+			productType = "com.apple.product-type.application";
+		};
+		AB0000000000000000000003 = {
+			isa = PBXGroup;
+			children = (AB0000000000000000000005, AB0000000000000000000016, AB0000000000000000000017, AB0000000000000000000020, AB0000000000000000000022, AB0000000000000000000004,);
+			sourceTree = "<group>";
+		};
+		AB0000000000000000000004 /* Products */ = {isa = PBXGroup; children = (AB0000000000000000000006,); name = Products; sourceTree = "<group>"; };
+		AB0000000000000000000005 /* PassminApp */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Sources/PassminApp; sourceTree = "<group>"; };
+		AB0000000000000000000006 /* Passmin.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; path = Passmin.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		AB0000000000000000000016 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = PassminInfo.plist; sourceTree = "<group>"; };
+		AB0000000000000000000017 = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = PassminApp.entitlements; sourceTree = "<group>"; };
+		AB0000000000000000000020 /* PRIVACY.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = PRIVACY.md; sourceTree = "<group>"; };
+		AB0000000000000000000021 /* PRIVACY.md in Resources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000020; };
+		AB0000000000000000000022 /* Passmin.storekit */ = {isa = PBXFileReference; lastKnownFileType = text; path = Passmin.storekit; sourceTree = "<group>"; };
+		AB0000000000000000000007 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		AB0000000000000000000008 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		AB0000000000000000000009 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (AB0000000000000000000021,); runOnlyForDeploymentPostprocessing = 0; };
+		AB0000000000000000000010 = {isa = XCConfigurationList; buildConfigurations = (AB0000000000000000000012, AB0000000000000000000013, AB0000000000000000000018,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		AB0000000000000000000011 = {isa = XCConfigurationList; buildConfigurations = (AB0000000000000000000014, AB0000000000000000000015, AB0000000000000000000019,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		AB0000000000000000000012 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.0;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+		};
+		AB0000000000000000000014 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = PassminApp.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CURRENT_PROJECT_VERSION = 2027010100;
+				ENABLE_HARDENED_RUNTIME = YES;
+				EXECUTABLE_NAME = PassminApp;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = PassminInfo.plist;
+				MARKETING_VERSION = 27.1;
+				PRODUCT_BUNDLE_IDENTIFIER = tools.min.passmin;
+				PRODUCT_NAME = Passmin;
+			};
+		};
+		AB0000000000000000000013 /* Release */ = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.0;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+			};
+		};
+		AB0000000000000000000018 /* AppStore */ = {
+			isa = XCBuildConfiguration;
+			name = AppStore;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.0;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = PASSMIN_APP_STORE;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+			};
+		};
+		AB0000000000000000000019 /* AppStore */ = {
+			isa = XCBuildConfiguration;
+			name = AppStore;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = PassminApp.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2027010100;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_HARDENED_RUNTIME = YES;
+				EXECUTABLE_NAME = PassminApp;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = PassminInfo.plist;
+				MARKETING_VERSION = 27.1;
+				PRODUCT_BUNDLE_IDENTIFIER = tools.min.passmin;
+				PRODUCT_NAME = Passmin;
+			};
+		};
+		AB0000000000000000000015 /* Release */ = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = PassminApp.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CURRENT_PROJECT_VERSION = 2027010100;
+				ENABLE_HARDENED_RUNTIME = YES;
+				EXECUTABLE_NAME = PassminApp;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = PassminInfo.plist;
+				MARKETING_VERSION = 27.1;
+				PRODUCT_BUNDLE_IDENTIFIER = tools.min.passmin;
+				PRODUCT_NAME = Passmin;
+			};
+		};
+	};
+	rootObject = AB0000000000000000000001;
+}
