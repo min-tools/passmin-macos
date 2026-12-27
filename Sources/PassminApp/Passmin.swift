@@ -128,7 +128,7 @@ struct PassminApp: App {
                 .keyboardShortcut("y")
                 .disabled(session.tool != .generator || session.result.isEmpty)
                 Button("Clear All") { session.clear() }
-                    .keyboardShortcut("k", modifiers: [.command, .shift])
+                    .keyboardShortcut("k")
             }
         }
     }
@@ -163,7 +163,7 @@ struct PassminHelp: View {
                     Text("In Converter, enter a service name to see its phone keypad digits and their sum. Anyone who knows the name gets the same digits. Click a value to copy it.")
                     Text("Passmin clears copied results and Converter values after 30 seconds or when you quit, whichever comes first. You can paste repeatedly until then. Newer clipboard contents stay untouched.")
                     Text("The Mac App Store trial lasts 30 days from the original download. After that, you get one free copy per day across all three generator modes. Only successful copies count. Copying again before local midnight requires Pro, even for the same result. Converter copies are unlimited.")
-                    Text("⇧⌘K clears the result, service name and Passmin’s clipboard copy. It keeps your settings and leaves the daily limit unchanged.")
+                    Text("⌘K clears the result, service name and Passmin’s clipboard copy. It keeps your settings and leaves the daily limit unchanged.")
                     Text("Word list credits").font(.headline)
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(Self.credits.split(separator: "\n"), id: \.self) { line in

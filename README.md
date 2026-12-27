@@ -44,7 +44,7 @@ Anyone who knows the name gets the same digits. Different names can also produce
 | ⌘R | Generate again |
 | ⌘Y | Reveal or hide the current result |
 | ⌘C | Copy selected text or, in Generator, the current result if nothing is selected |
-| ⇧⌘K | Clear the service name, result and Passmin’s clipboard copy without resetting settings or the daily limit |
+| ⌘K | Clear the service name, result and Passmin’s clipboard copy without resetting settings or the daily limit |
 
 ## Build and test
 
