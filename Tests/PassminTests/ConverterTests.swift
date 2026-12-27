@@ -2,7 +2,7 @@ import XCTest
 @testable import PassminApp
 
 final class ConverterTests: XCTestCase {
-    func testKeypadifyExample() {
+    func testServiceNameBreakdown() {
         let pad = Keypad("GitHub")
         XCTAssertEqual(pad.digits, "448482")
         XCTAssertEqual(Ingredient.first.value(pad), "44")

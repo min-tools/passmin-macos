@@ -26,7 +26,7 @@ Passmin keeps no result history. It clears copied results and Converter values a
 
 ## Converter
 
-Inspired by [Keypadify](https://ross.gdn/keypadify/), Converter maps letters A–Z to phone keypad digits. It reads up to 128 characters and ignores spaces, numbers and punctuation. Results appear as soon as the name contains a letter from A to Z and disappear when you clear it.
+Converter maps letters A–Z to phone keypad digits. It reads up to 128 characters and ignores spaces, numbers and punctuation. Results appear as soon as the name contains a letter from A to Z and disappear when you clear it.
 
 For example, “Velora” gives `835672`. The first two digits are `83` and the digits add up to `31`. Click any value to copy it in full.
 
