@@ -149,7 +149,7 @@ protocol CopyDestination {
 }
 
 extension NSPasteboard: CopyDestination {
-    /// Keep the copy on this Mac. Clipboard managers can choose to honor these privacy flags.
+    /// Keep the copy only on your Mac. Clipboard managers can choose to honor these privacy flags.
     func writePrivateCopy(_ text: String) -> Bool {
         let item = NSPasteboardItem()
         guard item.setString(text, forType: .string),
