@@ -33,7 +33,6 @@ struct PassminApp: App {
     @StateObject private var store = ProStore()
     @State private var showingWelcome = false
     @State private var welcomeTitle = ""
-    @State private var showingPrivacy = false
     @State private var showingHelp = false
 
     var body: some Scene {
@@ -74,12 +73,12 @@ struct PassminApp: App {
                 """)
             }
             .sheet(isPresented: $store.showingPro) { ProView(store: store) }
-            .sheet(isPresented: $showingPrivacy) { PrivacyPolicy() }
             .sheet(isPresented: $showingHelp) { PassminHelp() }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
                 session.clear()
             }
             .onDisappear {
+                PrivacyPolicyController.shared.close()
                 MinToolsAboutPanelController.shared.close()
                 session.clear()
             }
@@ -94,14 +93,13 @@ struct PassminApp: App {
                 }
                 Divider()
                 Button("Passmin Pro…") { store.showingPro = true }
-                    .disabled(!store.access.isReady || store.showingPro || showingPrivacy || showingHelp || store.progress != nil)
-                Button("Privacy Policy…") { showingPrivacy = true }
-                    .disabled(!store.access.isReady || store.showingPro || showingHelp)
+                    .disabled(!store.access.isReady || store.showingPro || showingHelp || store.progress != nil)
+                Button("Privacy Policy…") { PrivacyPolicyController.shared.show() }
             }
             CommandGroup(replacing: .help) {
                 Button("Passmin Help") { showingHelp = true }
                     .keyboardShortcut("?", modifiers: .command)
-                    .disabled(!store.access.isReady || store.showingPro || showingPrivacy)
+                    .disabled(!store.access.isReady || store.showingPro)
             }
             CommandGroup(replacing: .newItem) { }
             CommandMenu("Tools") {

@@ -40,7 +40,6 @@ struct AccessBanner: View {
 struct ProView: View {
     @ObservedObject var store: ProStore
     @Environment(\.dismiss) private var dismiss
-    @State private var showingPrivacy = false
 
     private var isPro: Bool { store.access.isPro }
 
@@ -76,7 +75,7 @@ struct ProView: View {
             HStack {
                 HStack(spacing: 16) {
                     Link("Terms of Use (EULA)", destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!)
-                    Button("Privacy Policy") { showingPrivacy = true }
+                    Button("Privacy Policy") { PrivacyPolicyController.shared.show() }
                 }
                 .font(.system(size: 11)).buttonStyle(.link)
                 Spacer()
@@ -90,7 +89,6 @@ struct ProView: View {
         .frame(width: 556)
         .fixedSize(horizontal: false, vertical: true)
         .interactiveDismissDisabled(store.progress != nil)
-        .sheet(isPresented: $showingPrivacy) { PrivacyPolicy() }
         .task { await store.loadProducts() }
     }
 
@@ -137,34 +135,5 @@ struct ProView: View {
             Text("Purchases are billed to your Apple Account. The yearly subscription renews automatically unless you cancel in App Store settings at least 24 hours before the current period ends.")
                 .font(.system(size: 11)).foregroundStyle(.secondary)
         }
-    }
-}
-
-struct PrivacyPolicy: View {
-    @Environment(\.dismiss) private var dismiss
-
-    static let text: String = {
-        #if SWIFT_PACKAGE
-        let bundle = Bundle.module
-        #else
-        let bundle = Bundle.main
-        #endif
-        guard let url = bundle.url(forResource: "PRIVACY", withExtension: "md"),
-              let policy = try? String(contentsOf: url, encoding: .utf8) else {
-            return "Passmin couldn’t load the privacy policy."
-        }
-        return policy.components(separatedBy: "\n\n").dropFirst().joined(separator: "\n\n")
-    }()
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Passmin Privacy Policy").font(.title2.bold())
-            ScrollView { Text(verbatim: Self.text).textSelection(.enabled) }
-            Button("OK") { dismiss() }
-                .keyboardShortcut(.defaultAction)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-        }
-        .padding(24)
-        .frame(width: 520, height: 410)
     }
 }

@@ -262,8 +262,10 @@ final class ProAccessTests: XCTestCase {
     }
 
     func testPrivacyPolicyIsAvailableWithoutTheStore() async {
-        XCTAssertTrue(PrivacyPolicy.text.contains("StoreKit"))
-        XCTAssertTrue(PrivacyPolicy.text.contains("clipboard"))
+        let text = PrivacyPolicyController.policyText.string
+        XCTAssertTrue(text.hasPrefix("Passmin Privacy Policy\n"))
+        XCTAssertTrue(text.contains("StoreKit"))
+        XCTAssertTrue(text.contains("clipboard"))
     }
 
     func testOfflineHelpIncludesWordListAttributionAndLicense() async {
