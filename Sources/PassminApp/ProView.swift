@@ -39,7 +39,7 @@ struct AccessBanner: View {
 
 struct ProView: View {
     @ObservedObject var store: ProStore
-    @Environment(\.dismiss) private var dismiss
+    let close: () -> Void
 
     private var isPro: Bool { store.access.isPro }
 
@@ -79,7 +79,7 @@ struct ProView: View {
                 }
                 .font(.system(size: 11)).buttonStyle(.link)
                 Spacer()
-                Button(isPro ? "OK" : "Close") { dismiss() }
+                Button(isPro ? "OK" : "Close", action: close)
                     .controlSize(.large)
                     .keyboardShortcut(isPro ? .defaultAction : .cancelAction)
                     .disabled(store.progress != nil)
@@ -88,7 +88,6 @@ struct ProView: View {
         .padding(.init(top: 22, leading: 28, bottom: 24, trailing: 28))
         .frame(width: 556)
         .fixedSize(horizontal: false, vertical: true)
-        .interactiveDismissDisabled(store.progress != nil)
         .task { await store.loadProducts() }
     }
 

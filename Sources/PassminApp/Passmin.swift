@@ -2,17 +2,20 @@ import SwiftUI
 
 /// Edit > Copy reaches the app only when no editor has selected text.
 @MainActor
-final class PassminAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
+final class PassminAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSWindowDelegate {
     weak var session: Session?
     weak var store: ProStore?
+    private var proWindow: NSWindow?
+    private var helpWindow: NSWindow?
 
     var mainWindowIsActive: Bool {
         guard let window = NSApp.keyWindow else { return false }
         return window === NSApp.mainWindow && window.attachedSheet == nil
+            && window !== proWindow && window !== helpWindow
     }
 
     private var canCopyResult: Bool {
-        guard mainWindowIsActive, let session, let store, !store.showingPro else { return false }
+        guard mainWindowIsActive, let session, let store else { return false }
         return store.canCopyResult(from: session)
     }
 
@@ -24,6 +27,53 @@ final class PassminAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
         guard canCopyResult, let session else { return }
         store?.copyResult(from: session)
     }
+
+    func showPro(_ store: ProStore) {
+        if proWindow == nil {
+            proWindow = makeWindow("Passmin Pro") { ProView(store: store, close: $0) }
+        }
+        proWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    func showHelp() {
+        if helpWindow == nil {
+            helpWindow = makeWindow("Passmin Help") { PassminHelp(close: $0) }
+        }
+        helpWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    private func makeWindow<Content: View>(_ title: String, content: (@escaping () -> Void) -> Content) -> NSWindow {
+        let window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        window.title = title
+        window.isReleasedWhenClosed = false
+        window.delegate = self
+        let view = NSHostingView(rootView: content { [weak window] in window?.performClose(nil) })
+        window.contentView = view
+        window.setContentSize(view.fittingSize)
+        window.center()
+        return window
+    }
+
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        sender !== proWindow || store?.progress == nil
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow else { return }
+        if window === proWindow {
+            proWindow = nil
+            store?.showingPro = false
+        } else if window === helpWindow {
+            helpWindow = nil
+        }
+    }
+
+    func closeAuxiliaryWindows() {
+        proWindow?.close()
+        helpWindow?.close()
+        PrivacyPolicyController.shared.close()
+        MinToolsAboutPanelController.shared.close()
+    }
 }
 
 @main
@@ -33,7 +83,6 @@ struct PassminApp: App {
     @StateObject private var store = ProStore()
     @State private var showingWelcome = false
     @State private var welcomeTitle = ""
-    @State private var showingHelp = false
 
     var body: some Scene {
         Window("Passmin", id: "main") {
@@ -72,14 +121,15 @@ struct PassminApp: App {
                 You can always generate and reveal results for free. Converter copies are unlimited.
                 """)
             }
-            .sheet(isPresented: $store.showingPro) { ProView(store: store) }
-            .sheet(isPresented: $showingHelp) { PassminHelp() }
+            // Use onReceive to bring Pro forward even when showingPro is already true.
+            .onReceive(store.$showingPro) { show in
+                if show { delegate.showPro(store) }
+            }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
                 session.clear()
             }
             .onDisappear {
-                PrivacyPolicyController.shared.close()
-                MinToolsAboutPanelController.shared.close()
+                delegate.closeAuxiliaryWindows()
                 session.clear()
             }
         }
@@ -93,19 +143,22 @@ struct PassminApp: App {
                 }
                 Divider()
                 Button("Passmin Pro…") { store.showingPro = true }
-                    .disabled(!store.access.isReady || store.showingPro || showingHelp || store.progress != nil)
+                    .disabled(!store.access.isReady || (!store.showingPro && store.progress != nil))
                 Button("Privacy Policy…") { PrivacyPolicyController.shared.show() }
             }
             CommandGroup(replacing: .help) {
-                Button("Passmin Help") { showingHelp = true }
+                Button("Passmin Help") { delegate.showHelp() }
                     .keyboardShortcut("?", modifiers: .command)
-                    .disabled(!store.access.isReady || store.showingPro)
+                    .disabled(!store.access.isReady)
             }
             CommandGroup(replacing: .newItem) { }
             CommandMenu("Tools") {
                 ForEach(Array(Tool.allCases.enumerated()), id: \.element) { index, tool in
-                    Button(tool.rawValue) { session.tool = tool }
-                        .keyboardShortcut(KeyEquivalent(Character(String(index + 1))))
+                    Button(tool.rawValue) {
+                        guard delegate.mainWindowIsActive else { return }
+                        session.tool = tool
+                    }
+                    .keyboardShortcut(KeyEquivalent(Character(String(index + 1))))
                 }
                 Divider()
                 ForEach(Array(OutputKind.allCases.enumerated()), id: \.element) { index, kind in
@@ -116,17 +169,23 @@ struct PassminApp: App {
                     .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: [.option, .command])
                 }
                 Divider()
-                Button("Generate Again") { session.generate() }
-                    .keyboardShortcut("r")
-                    .disabled(session.tool != .generator)
+                Button("Generate Again") {
+                    guard delegate.mainWindowIsActive else { return }
+                    session.generate()
+                }
+                .keyboardShortcut("r")
+                .disabled(session.tool != .generator)
                 Button(session.revealed ? "Hide Result" : "Reveal Result") {
                     guard delegate.mainWindowIsActive else { return }
                     session.revealed.toggle()
                 }
                 .keyboardShortcut("y")
                 .disabled(session.tool != .generator || session.result.isEmpty)
-                Button("Clear All") { session.clear() }
-                    .keyboardShortcut("k")
+                Button("Clear All") {
+                    guard delegate.mainWindowIsActive else { return }
+                    session.clear()
+                }
+                .keyboardShortcut("k")
             }
         }
     }
@@ -134,7 +193,7 @@ struct PassminApp: App {
 
 /// Keep instructions and the bundled attribution available offline.
 struct PassminHelp: View {
-    @Environment(\.dismiss) private var dismiss
+    let close: () -> Void
 
     static let credits: String = {
         #if SWIFT_PACKAGE
@@ -176,7 +235,7 @@ struct PassminHelp: View {
                     .textSelection(.enabled)
                 }
             }
-            Button("OK") { dismiss() }
+            Button("OK", action: close)
                 .keyboardShortcut(.defaultAction)
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }

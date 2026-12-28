@@ -9,7 +9,7 @@ final class ProStore: ObservableObject {
     @Published private(set) var progress: String?
     @Published private(set) var message: String?
     @Published var showingPro = false {
-        didSet { message = nil }
+        didSet { if showingPro != oldValue { message = nil } }
     }
 
     private var refreshID = 0
